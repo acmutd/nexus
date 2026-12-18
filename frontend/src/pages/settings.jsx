@@ -22,6 +22,7 @@ import {
   deleteDoc
 } from 'firebase/firestore';
 import Button from '../components/Button';
+import { requestPasswordReset } from '../utils/requestPasswordReset';
 import LoadingScreen from '../components/LoadingScreen';
 import StarFieldOverlay from '../components/StarFieldOverlay';
 
@@ -670,14 +671,7 @@ function Settings() {
                     setOkMsg('');
                     setActionBusy(true);
                     try {
-                      const authInst = auth || getAuth();
-                      await import('firebase/auth').then(({ sendPasswordResetEmail }) =>
-                        sendPasswordResetEmail(authInst, user.email, {
-                          url: window.location.origin + '/reset-password',
-                          handleCodeInApp: true
-                        })
-                      );
-                      setOkMsg('Password reset email sent! Check your spam/inbox.');
+                      setOkMsg(await requestPasswordReset(user.email));
                     } catch (e) {
                       setError(e?.message || 'Failed to send reset email.');
                     }
@@ -686,6 +680,7 @@ function Settings() {
                   text={actionBusy ? 'Sending…' : 'Request Password Reset'}
                 >
                 </Button>
+                {error && <div role="alert" className="text-red-400 mt-2">{error}</div>}
                 {okMsg && <div className="text-green-400 mt-2">{okMsg}</div>}
               </motion.div>
           </motion.div>

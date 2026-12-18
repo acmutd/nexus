@@ -5,11 +5,11 @@ import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail,
   setPersistence,
   browserSessionPersistence,
   browserLocalPersistence,
 } from "firebase/auth";
+import { requestPasswordReset } from "../utils/requestPasswordReset";
 import StarFieldOverlay from "../components/StarFieldOverlay";
 import { IoMdEye, IoMdEyeOff } from "react-icons/io";
 import Button from "../components/Button";
@@ -102,11 +102,9 @@ const Login = () => {
     e.preventDefault();
     setForgotError("");
     setForgotSuccess("");
-    if (!auth) return setForgotError("App not initialized.");
     setForgotLoading(true);
-      try {
-        await sendPasswordResetEmail(auth, forgotEmail.trim());
-        setForgotSuccess("If an account exists for this email, a password reset link has been sent to your spam/inbox.");
+    try {
+      setForgotSuccess(await requestPasswordReset(forgotEmail));
     } catch (e) {
       setForgotError(e?.message?.replace("Firebase: ", "") || "Failed to send email.");
     } finally {

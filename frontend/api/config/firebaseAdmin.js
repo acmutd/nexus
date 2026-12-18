@@ -41,4 +41,14 @@ if (getApps().length === 0) {
 const db = getFirestore();
 const auth = getAuth();
 
-module.exports = { db, auth, FieldValue };
+async function isEmailRegistered(email) {
+  try {
+    await auth.getUserByEmail(email);
+    return true;
+  } catch (error) {
+    if (error.code === 'auth/user-not-found') return false;
+    throw error;
+  }
+}
+
+module.exports = { db, auth, FieldValue, isEmailRegistered };

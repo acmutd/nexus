@@ -36,6 +36,7 @@ export default function Signup() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (sendingEmail) return;
     setError("");
 
     if (!email || !pw || !pw2) {
@@ -46,6 +47,10 @@ export default function Signup() {
       setError("Passwords do not match.");
       return;
     }
+    if (pw.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
 
     // Basic email validation
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -54,21 +59,15 @@ export default function Signup() {
     }
 
     setSendingEmail(true);
+    sessionStorage.removeItem('pendingSignup');
 
     try {
-      // Store email and password temporarily
-      sessionStorage.setItem('pendingSignup', JSON.stringify({
-        email: email.trim(),
-        password: pw,
-        createdAt: new Date().toISOString(),
-      }));
-
       // Send verification code WITHOUT creating Firebase account yet
       const sendCodeResponse = await fetch('/api/email/sendVerificationCode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           isPreAuth: true // Flag to indicate this is before account creation
         })
       });
@@ -79,10 +78,17 @@ export default function Signup() {
         throw new Error(errorData.error || 'Failed to send verification code');
       }
 
+      // Only retain signup data after the server accepts this email for signup.
+      sessionStorage.setItem('pendingSignup', JSON.stringify({
+        email: email.trim().toLowerCase(),
+        password: pw,
+        createdAt: new Date().toISOString(),
+      }));
+
       // Navigate to verification page
       navigate("/verify-code", { 
         state: { 
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           isPreAuth: true // Flag to tell verify page to create account after verification
         } 
       });
