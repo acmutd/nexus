@@ -1,8 +1,6 @@
-const sgMail = require('@sendgrid/mail');
+const { sendEmail } = require('../config/sendEmail.cjs');
 
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-
-const { db } = require('../config/firebaseAdmin.js');
+const { db, isEmailRegistered } = require('../config/firebaseAdmin.js');
 
 module.exports = async (req, res) => {
   // Set CORS headers
@@ -24,12 +22,17 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const { email, isPreAuth } = req.body;
+    const { isPreAuth } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
 
     console.log('[sendVerificationCode] Request received:', { email, isPreAuth });
 
-    if (!email) {
-      return res.status(400).json({ error: 'Email is required' });
+    if (email.length > 254 || !/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    if (isPreAuth && await isEmailRegistered(email)) {
+      return res.status(409).json({ error: 'An account with this email already exists. Please log in or reset your password.' });
     }
 
     if (!process.env.SENDGRID_API_KEY) {
@@ -47,7 +50,6 @@ module.exports = async (req, res) => {
 
     const msg = {
       to: email,
-      from: process.env.SENDGRID_VERIFIED_SENDER,
       subject: 'Verify Your Nexus Account',
       text: `Welcome to Nexus! Your verification code is: ${verificationCode}. This code will expire in 15 minutes.`,
       html: `
@@ -146,7 +148,7 @@ module.exports = async (req, res) => {
       `,
     };
 
-    await sgMail.send(msg);
+    await sendEmail(msg);
     console.log('[sendVerificationCode] Email sent successfully to:', email);
 
     // Store the code based on flow type

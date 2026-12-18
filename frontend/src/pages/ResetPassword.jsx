@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { IoMdEye, IoMdEyeOff } from "react-icons/io";
 import { getAuth, verifyPasswordResetCode, confirmPasswordReset } from "firebase/auth";
-import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
+import { Link, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { motion } from 'framer-motion'
 import StarFieldOverlay from '../components/StarFieldOverlay';
 
@@ -46,7 +46,12 @@ export default function ResetPassword() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (status === "submitting") return;
     setPwError("");
+    if (newPassword.length < 6) {
+      setPwError("Password must be at least 6 characters long.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setPwError("Passwords do not match.");
       return;
@@ -57,13 +62,26 @@ export default function ResetPassword() {
       await confirmPasswordReset(auth, oobCode, newPassword);
       setStatus("success");
       setTimeout(() => navigate("/login"), 2000);
-    } catch {
-      setStatus("error");
+    } catch (error) {
+      if (error.code === "auth/expired-action-code" || error.code === "auth/invalid-action-code") {
+        setStatus("error");
+        return;
+      }
+      if (error.code === "auth/weak-password") {
+        setPwError("Password is too weak. Use at least 6 characters and meet the password requirements.");
+      } else if (error.code === "auth/password-does-not-meet-requirements") {
+        setPwError("Password does not meet the account's password requirements. Please choose a stronger password.");
+      } else if (error.code === "auth/too-many-requests") {
+        setPwError("Too many attempts. Please wait a moment and try again.");
+      } else {
+        setPwError("Unable to reset your password. Please try again.");
+      }
+      setStatus("ready");
     }
   };
 
   if (status === "loading") return <div className="flex items-center justify-center min-h-screen bg-blue-950 text-blue-200 font-titilliumWeb-regular">Checking link…</div>;
-  if (status === "error") return <div className="flex items-center justify-center min-h-screen bg-blue-950 text-red-400 font-titilliumWeb-regular">Invalid or expired reset link.</div>;
+  if (status === "error") return <div className="flex flex-col gap-4 items-center justify-center min-h-screen bg-blue-950 text-red-400 font-titilliumWeb-regular"><p>Invalid or expired reset link.</p><Link to="/login" className="text-blue-200 underline">Request a new reset link</Link></div>;
   if (status === "success") return <div className="flex items-center justify-center min-h-screen bg-blue-950 text-blue-200 font-titilliumWeb-bold" style={{backgroundImage: "url('/assets/SignUpBG.svg')"}}>Password changed! Redirecting…</div>;
 
   const floatingVariants = {
@@ -155,7 +173,8 @@ export default function ResetPassword() {
             </button>
           </div>
 
-          {pwError && <div className="text-red-600 mb-4 text-sm font-medium font-titilliumWeb-bold">{pwError}</div>}
+          <p className="text-gray-600 mb-3 text-sm">Use at least 6 characters.</p>
+          {pwError && <div role="alert" className="text-red-600 mb-4 text-sm font-medium font-titilliumWeb-bold">{pwError}</div>}
 
           <button
             type="submit"

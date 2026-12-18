@@ -194,7 +194,15 @@ export default function VerifyCode() {
       }
     } catch (err) {
       console.error('Verification error:', err);
-      setError(err.message || 'An error occurred. Please try again.');
+      if (err.code === 'auth/email-already-in-use') {
+        sessionStorage.removeItem('pendingSignup');
+        setError('An account with this email already exists. Please log in or reset your password.');
+      } else if (err.code === 'auth/weak-password' || err.code === 'auth/password-does-not-meet-requirements') {
+        sessionStorage.removeItem('pendingSignup');
+        setError('Password does not meet the account requirements. Go back to Sign Up and choose a stronger password.');
+      } else {
+        setError(err.message || 'An error occurred. Please try again.');
+      }
       setCode(['', '', '', '', '', '']);
       inputRefs.current[0]?.focus();
     } finally {
